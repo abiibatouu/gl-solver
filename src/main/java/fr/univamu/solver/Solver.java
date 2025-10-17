@@ -8,8 +8,8 @@ public class Solver implements ISolver {
     private static final int CHECK_INTERVALS_STRATEGY = 1;
     private static final int REDUCE_AND_CHECK_INTERVALS_STRATEGY = 2;
 
-    private final List<Constraint> constraints = new LinkedList<>();
-    private final List<Variable> variables = new LinkedList<>();
+    private final ProblemBuilder problemBuilder = new ProblemBuilder();
+    private Problem problem = null;
     private int strategy = CHECK_INTERVALS_STRATEGY;
 
     private long solutionsCounter = 0;
@@ -76,19 +76,21 @@ public class Solver implements ISolver {
     }
 
     private void reduce() {
-        if (verbose) {
+        if (verbose && problem != null) {
             System.out.println("Variables before reduction:");
-            variables.forEach(System.out::println);
+            problem.variables().forEach(System.out::println);
         }
 
         do {
             modified = false;
-            constraints.forEach(this::reduce);
+            if (problem != null) {
+                problem.constraints().forEach(this::reduce);
+            }
         } while (modified);
 
-        if (verbose) {
+        if (verbose && problem != null) {
             System.out.println("Variables after reduction:");
-            variables.forEach(System.out::println);
+            problem.variables().forEach(System.out::println);
         }
     }
 
@@ -100,7 +102,8 @@ public class Solver implements ISolver {
     }
 
     private boolean checkConstraints() {
-        for (Constraint c : constraints) {
+        if (problem == null) return true;
+        for (Constraint c : problem.constraints()) {
             if (!checkConstraint(c)) {
                 return false;
             }
@@ -109,8 +112,9 @@ public class Solver implements ISolver {
     }
 
     private Variable findVariable() {
+        if (problem == null) return null;
         Variable best = null;
-        for (Variable v : variables) {
+        for (Variable v : problem.variables()) {
             if (v.isOneValue()) continue;
             if (best == null) {
                 best = v;
@@ -131,8 +135,8 @@ public class Solver implements ISolver {
         var v = findVariable();
         if (v == null) {
             solutionsCounter++;
-            if (verbose) {
-                variables.stream().filter(Variable::isNamed).forEach(System.out::println);
+            if (verbose && problem != null) {
+                problem.variables().stream().filter(Variable::isNamed).forEach(System.out::println);
                 System.out.println();
             }
             return;
@@ -161,28 +165,22 @@ public class Solver implements ISolver {
     }
 
     private Variable newVar(int min, int max) {
-        var v = new Variable();
-        variables.add(v);
-        v.init(min, max);
-        return v;
+        return problemBuilder.newVar(min, max);
     }
 
     private Variable newVar() {
-        return newVar(Variable.MIN_VALUE, Variable.MAX_VALUE);
+        return problemBuilder.newVar();
     }
 
     public Variable newVar(String name, int min, int max) {
-        var v = new Variable(name);
-        v.init(min, max);
-        variables.add(v);
-        return v;
+        return problemBuilder.newVar(name, min, max);
     }
 
     public Variable newConstant(int value) {
-        return newVar(value, value);
+        return problemBuilder.newVar(value, value);
     }
 
-    private void eq(Variable a, Variable b) {
+    public void eq(Variable a, Variable b) {
         sub(newConstant(0), a, b); // 0 = A - B
     }
 
@@ -203,7 +201,7 @@ public class Solver implements ISolver {
     }
 
     private void diff(Variable a, Variable b) {
-        constraints.add(new Constraint('#', a, b, null));
+        problemBuilder.addRelation('#', a, b);
     }
 
     public void addAllDiffRelation(Variable... variables) {
@@ -214,7 +212,7 @@ public class Solver implements ISolver {
     }
 
     private void add(Variable result, Variable a, Variable b) {
-        constraints.add(new Constraint('+', result, a, b));
+        problemBuilder.addRelation('+', result, a, b);
     }
 
     private void sub(Variable result, Variable a, Variable b) {
@@ -222,11 +220,11 @@ public class Solver implements ISolver {
     }
 
     private void mul(Variable result, Variable a, Variable b) {
-        constraints.add(new Constraint('*', result, a, b));
+        problemBuilder.addRelation('*', result, a, b);
     }
 
     private void div(Variable result, Variable a, Variable b) {
-        constraints.add(new Constraint('/', result, a, b));
+        problemBuilder.addRelation('/', result, a, b);
     }
 
     private Variable parseSimpleTerm(List<Object> terms) {
@@ -322,6 +320,7 @@ public class Solver implements ISolver {
     }
 
     public long solve() {
+        problem = problemBuilder.build();
         this.solutionsCounter = 0;
         this.nodesCounter = 0;
         if (strategy == REDUCE_AND_CHECK_INTERVALS_STRATEGY) {
