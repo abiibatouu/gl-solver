@@ -64,8 +64,43 @@ public class ProblemBuilder {
      * Ajoute une relation entre une variable et une constante.
      */
     public void addRelation(Variable a, String relation, int constant) {
-        var constantVar = newConstant(constant);
-        addRelation(a, relation, constantVar);
+        // Optimisation directe pour les contraintes de comparaison
+        if (canOptimizeDirectly(relation)) {
+            optimizeDirectRelation(a, relation, constant);
+        } else {
+            var constantVar = newConstant(constant);
+            addRelation(a, relation, constantVar);
+        }
+    }
+    
+    /**
+     * Verifie si une relation peut etre optimisee directement.
+     */
+    private boolean canOptimizeDirectly(String relation) {
+        return relation.equals(">") || relation.equals("<") || 
+               relation.equals(">=") || relation.equals("<=");
+    }
+    
+    /**
+     * Optimise directement une relation en modifiant le domaine de la variable.
+     */
+    private void optimizeDirectRelation(Variable var, String relation, int constant) {
+        int newMin = var.getMin();
+        int newMax = var.getMax();
+        
+        switch (relation) {
+            case ">" -> newMin = Math.max(newMin, constant + 1);
+            case ">=" -> newMin = Math.max(newMin, constant);
+            case "<" -> newMax = Math.min(newMax, constant - 1);
+            case "<=" -> newMax = Math.min(newMax, constant);
+        }
+        
+        if (newMin <= newMax) {
+            var.init(newMin, newMax);
+        } else {
+            // Domaine inconsistant - on peut lever une exception ou creer une contrainte impossible
+            throw new IllegalArgumentException("Inconsistent constraint: " + var + " " + relation + " " + constant);
+        }
     }
     
     /**
@@ -145,7 +180,178 @@ public class ProblemBuilder {
      * Construit le probleme final avec toutes les variables et contraintes.
      */
     public Problem build() {
+        simplifyProblem();
         return new Problem(new ArrayList<>(variables), new ArrayList<>(constraints));
+    }
+    
+    /**
+     * Simplifie le probleme en eliminant les variables et contraintes inutiles.
+     */
+    private void simplifyProblem() {
+        eliminateUnnecessaryIntermediateVariables();
+        optimizeDirectConstraintsWithConstants();
+    }
+    
+    /**
+     * Elimine les variables intermediaires inutiles.
+     * Par exemple: A + 2 = B cree T1=2, T2=A+T1, T2=B
+     * Optimise vers: T1=2, B=A+T1 (elimine T2)
+     */
+    private void eliminateUnnecessaryIntermediateVariables() {
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            
+            // Cherche les variables qui ne sont que des aliases d'autres variables
+            for (int i = 0; i < variables.size(); i++) {
+                Variable var = variables.get(i);
+                
+                // Ignore les variables nommees (pas anonymes)
+                if (var.isNamed()) continue;
+                
+                // Cherche si cette variable est seulement un alias (contrainte =)
+                Variable replacement = findAliasReplacement(var);
+                if (replacement != null) {
+                    replaceVariableInConstraints(var, replacement);
+                    variables.remove(i);
+                    i--; // Ajuste l'index apres suppression
+                    changed = true;
+                }
+            }
+        }
+    }
+    
+    /**
+     * Trouve si une variable est un simple alias d'une autre via une contrainte d'egalite.
+     */
+    private Variable findAliasReplacement(Variable var) {
+        for (Constraint c : constraints) {
+            // Cherche contrainte de type = avec var comme result et var2 = null
+            if (c.type() == '=' && c.result() == var && c.var2() == null && c.var1() != null) {
+                // var = var1 --> remplace var par var1
+                removeConstraint(c);
+                return c.var1();
+            }
+            // Cherche contrainte de type = avec var comme var1 et var2 = null
+            if (c.type() == '=' && c.var1() == var && c.var2() == null && c.result() != null) {
+                // result = var --> remplace var par result  
+                removeConstraint(c);
+                return c.result();
+            }
+        }
+        return null;
+    }
+    
+    /**
+     * Remplace toutes les occurrences d'une variable par une autre dans les contraintes.
+     */
+    private void replaceVariableInConstraints(Variable oldVar, Variable newVar) {
+        for (int i = 0; i < constraints.size(); i++) {
+            Constraint c = constraints.get(i);
+            Constraint newConstraint = replaceVariableInConstraint(c, oldVar, newVar);
+            if (newConstraint != c) {
+                constraints.set(i, newConstraint);
+            }
+        }
+    }
+    
+    /**
+     * Remplace une variable dans une contrainte specifique.
+     */
+    private Constraint replaceVariableInConstraint(Constraint c, Variable oldVar, Variable newVar) {
+        Variable newResult = (c.result() == oldVar) ? newVar : c.result();
+        Variable newVar1 = (c.var1() == oldVar) ? newVar : c.var1();
+        Variable newVar2 = (c.var2() == oldVar) ? newVar : c.var2();
+        
+        if (newResult != c.result() || newVar1 != c.var1() || newVar2 != c.var2()) {
+            return new Constraint(c.type(), newResult, newVar1, newVar2);
+        }
+        return c;
+    }
+    
+    /**
+     * Supprime une contrainte de la liste.
+     */
+    private void removeConstraint(Constraint c) {
+        constraints.remove(c);
+    }
+    
+    /**
+     * Optimise les contraintes directes avec des constantes.
+     * Par exemple: X > 10 peut reduire directement le domaine de X.
+     */
+    private void optimizeDirectConstraintsWithConstants() {
+        for (int i = 0; i < constraints.size(); i++) {
+            Constraint c = constraints.get(i);
+            
+            // Optimise les contraintes de comparaison avec constantes
+            if (isDirectConstraintWithConstant(c)) {
+                if (applyDirectConstraintToVariable(c)) {
+                    constraints.remove(i);
+                    i--; // Ajuste l'index apres suppression
+                }
+            }
+        }
+    }
+    
+    /**
+     * Verifie si c'est une contrainte directe avec une constante.
+     */
+    private boolean isDirectConstraintWithConstant(Constraint c) {
+        return (c.type() == '>' || c.type() == '<' || c.type() == '≥' || c.type() == '≤') &&
+               c.var1() != null && c.var2() != null &&
+               (isConstantVariable(c.var1()) || isConstantVariable(c.var2()));
+    }
+    
+    /**
+     * Verifie si une variable est une constante (domaine d'un seul element).
+     */
+    private boolean isConstantVariable(Variable v) {
+        return v.getMin() == v.getMax();
+    }
+    
+    /**
+     * Applique directement la contrainte au domaine de la variable.
+     */
+    private boolean applyDirectConstraintToVariable(Constraint c) {
+        Variable var, constVar;
+        char op = c.type();
+        
+        if (isConstantVariable(c.var2())) {
+            var = c.var1();
+            constVar = c.var2();
+        } else if (isConstantVariable(c.var1())) {
+            var = c.var2();
+            constVar = c.var1();
+            // Inverse l'operateur car on inverse les operandes
+            op = switch (op) {
+                case '>' -> '<';
+                case '<' -> '>';
+                case '≥' -> '≤';
+                case '≤' -> '≥';
+                default -> op;
+            };
+        } else {
+            return false;
+        }
+        
+        int constValue = constVar.getMin();
+        int newMin = var.getMin();
+        int newMax = var.getMax();
+        
+        switch (op) {
+            case '>' -> newMin = Math.max(newMin, constValue + 1);
+            case '≥' -> newMin = Math.max(newMin, constValue);
+            case '<' -> newMax = Math.min(newMax, constValue - 1);
+            case '≤' -> newMax = Math.min(newMax, constValue);
+        }
+        
+        if (newMin <= newMax) {
+            var.init(newMin, newMax);
+            return true; // Contrainte appliquee, peut etre supprimee
+        }
+        
+        return false; // Contrainte inconsistante
     }
     
     /**
