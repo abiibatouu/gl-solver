@@ -26,4 +26,128 @@ public class TestInterval {
 		assertEquals("[-13,25]", a.add(b).toString());
 	}
 
+	@Test
+	void testSub() {
+		var a = new Interval(20, 30);
+		var b = new Interval(-33, -5);
+		assertEquals("[25,63]", a.sub(b).toString());
+	}
+
+	@Test
+	void testSubPositive() {
+		var a = new Interval(10, 20);
+		var b = new Interval(5, 8);
+		assertEquals("[2,15]", a.sub(b).toString());
+	}
+
+	@Test
+	void testSubNegativeResult() {
+		var a = new Interval(1, 5);
+		var b = new Interval(10, 15);
+		assertEquals("[-14,-5]", a.sub(b).toString());
+	}
+
+	@Test
+	void testMul() {
+		var a = new Interval(2, 4);
+		var b = new Interval(3, 5);
+		assertEquals("[6,20]", a.mul(b).toString());
+	}
+
+	@Test
+	void testMulWithNegative() {
+		var a = new Interval(-3, 2);
+		var b = new Interval(-1, 4);
+		assertEquals("[-12,8]", a.mul(b).toString());
+	}
+
+	@Test
+	void testMulZero() {
+		var a = new Interval(-2, 3);
+		var b = new Interval(0, 0);
+		assertEquals("[0,0]", a.mul(b).toString());
+	}
+
+	@Test
+	void testMulWithZeroInInterval() {
+		var a = new Interval(-2, 3);
+		var b = new Interval(-1, 2);
+		assertEquals("[-4,6]", a.mul(b).toString());
+	}
+
+	@Test
+	void testDiv() {
+		var a = new Interval(10, 20);
+		var b = new Interval(2, 5);
+		assertEquals("[2,10]", a.div(b).toString());
+	}
+
+	@Test
+	void testDivWithNegative() {
+		var a = new Interval(-10, 15);
+		var b = new Interval(-3, -1);
+		assertEquals("[-15,10]", a.div(b).toString());
+	}
+
+	@Test
+	void testDivPositiveByNegative() {
+		var a = new Interval(6, 12);
+		var b = new Interval(-4, -2);
+		assertEquals("[-6,-1]", a.div(b).toString());
+	}
+
+	@Test
+	void testEmptyOperations() {
+		var empty = new Interval(5, 2);
+		var normal = new Interval(1, 3);
+		
+		assertTrue(empty.add(normal).isEmpty());
+		assertTrue(normal.add(empty).isEmpty());
+		assertTrue(empty.sub(normal).isEmpty());
+		assertTrue(normal.sub(empty).isEmpty());
+		assertTrue(empty.mul(normal).isEmpty());
+		assertTrue(normal.mul(empty).isEmpty());
+		assertTrue(empty.div(normal).isEmpty());
+		assertTrue(normal.div(empty).isEmpty());
+	}
+
+	@Test
+	void testIntersection() {
+		var a = new Interval(5, 10);
+		var b = new Interval(8, 15);
+		assertEquals("[8,10]", a.inter(b).toString());
+	}
+
+	@Test
+	void testIntersectionEmpty() {
+		var a = new Interval(1, 5);
+		var b = new Interval(10, 15);
+		assertTrue(a.inter(b).isEmpty());
+	}
+
+	@Test
+	void testIntersectionIdentical() {
+		var a = new Interval(3, 7);
+		var b = new Interval(3, 7);
+		assertEquals("[3,7]", a.inter(b).toString());
+	}
+
+	@Test
+	void testGetters() {
+		var i = new Interval(5, 10);
+		assertEquals(5, i.getMin());
+		assertEquals(10, i.getMax());
+		assertEquals(6, i.getSize());
+	}
+
+	@Test
+	void testContains() {
+		var i = new Interval(5, 10);
+		assertTrue(i.contains(5));
+		assertTrue(i.contains(7));
+		assertTrue(i.contains(10));
+		assertTrue(!i.contains(4));
+		assertTrue(!i.contains(11));
+	}
+
 }
