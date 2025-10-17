@@ -227,13 +227,13 @@ public class ProblemBuilder {
     private Variable findAliasReplacement(Variable var) {
         for (Constraint c : constraints) {
             // Cherche contrainte de type = avec var comme result et var2 = null
-            if (c.type() == '=' && c.result() == var && c.var2() == null && c.var1() != null) {
+            if (c.type() == ConstraintType.EQUALS && c.result() == var && c.var2() == null && c.var1() != null) {
                 // var = var1 --> remplace var par var1
                 removeConstraint(c);
                 return c.var1();
             }
             // Cherche contrainte de type = avec var comme var1 et var2 = null
-            if (c.type() == '=' && c.var1() == var && c.var2() == null && c.result() != null) {
+            if (c.type() == ConstraintType.EQUALS && c.var1() == var && c.var2() == null && c.result() != null) {
                 // result = var --> remplace var par result  
                 removeConstraint(c);
                 return c.result();
@@ -298,7 +298,8 @@ public class ProblemBuilder {
      * Verifie si c'est une contrainte directe avec une constante.
      */
     private boolean isDirectConstraintWithConstant(Constraint c) {
-        return (c.type() == '>' || c.type() == '<' || c.type() == '≥' || c.type() == '≤') &&
+        return (c.type() == ConstraintType.GREATER_THAN || c.type() == ConstraintType.LESS_THAN || 
+                c.type() == ConstraintType.GREATER_THAN_OR_EQUAL || c.type() == ConstraintType.LESS_THAN_OR_EQUAL) &&
                c.var1() != null && c.var2() != null &&
                (isConstantVariable(c.var1()) || isConstantVariable(c.var2()));
     }
@@ -315,7 +316,7 @@ public class ProblemBuilder {
      */
     private boolean applyDirectConstraintToVariable(Constraint c) {
         Variable var, constVar;
-        char op = c.type();
+        ConstraintType op = c.type();
         
         if (isConstantVariable(c.var2())) {
             var = c.var1();
@@ -325,10 +326,10 @@ public class ProblemBuilder {
             constVar = c.var1();
             // Inverse l'operateur car on inverse les operandes
             op = switch (op) {
-                case '>' -> '<';
-                case '<' -> '>';
-                case '≥' -> '≤';
-                case '≤' -> '≥';
+                case GREATER_THAN -> ConstraintType.LESS_THAN;
+                case LESS_THAN -> ConstraintType.GREATER_THAN;
+                case GREATER_THAN_OR_EQUAL -> ConstraintType.LESS_THAN_OR_EQUAL;
+                case LESS_THAN_OR_EQUAL -> ConstraintType.GREATER_THAN_OR_EQUAL;
                 default -> op;
             };
         } else {
@@ -340,10 +341,14 @@ public class ProblemBuilder {
         int newMax = var.getMax();
         
         switch (op) {
-            case '>' -> newMin = Math.max(newMin, constValue + 1);
-            case '≥' -> newMin = Math.max(newMin, constValue);
-            case '<' -> newMax = Math.min(newMax, constValue - 1);
-            case '≤' -> newMax = Math.min(newMax, constValue);
+            case GREATER_THAN -> newMin = Math.max(newMin, constValue + 1);
+            case GREATER_THAN_OR_EQUAL -> newMin = Math.max(newMin, constValue);
+            case LESS_THAN -> newMax = Math.min(newMax, constValue - 1);
+            case LESS_THAN_OR_EQUAL -> newMax = Math.min(newMax, constValue);
+            default -> {
+                // Autres types de contraintes non supportes pour optimisation directe
+                return false;
+            }
         }
         
         if (newMin <= newMax) {

@@ -107,4 +107,13 @@ public interface ISolver {
      * @param verbose true to enable detailed logs, false to disable.
      */
     void setVerbose(boolean verbose);
+    
+    /**
+     * Returns the solutions found during the last solve() call.
+     * The Solutions object contains all found assignments and provides
+     * methods for counting, filtering, and displaying solutions.
+     *
+     * @return the Solutions instance from the last resolution, or null if solve() was never called
+     */
+    Solutions getSolutions();
 }

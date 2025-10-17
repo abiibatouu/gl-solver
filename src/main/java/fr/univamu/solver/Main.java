@@ -30,6 +30,12 @@ public class Main {
         solver.eq(sum, CBC);
         
         System.out.println("Solutions found: " + solver.solve());
+        
+        // Demonstration de l'interface Solutions
+        Solutions solutions = solver.getSolutions();
+        if (solutions != null && solutions.hasSolutions()) {
+            System.out.println("First solution: " + solutions.getFirst());
+        }
     }
     
     private static void solveCryptarithmABB() {

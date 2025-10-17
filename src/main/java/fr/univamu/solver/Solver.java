@@ -10,6 +10,7 @@ public class Solver implements ISolver {
 
     private final ProblemBuilder problemBuilder = new ProblemBuilder();
     private Problem problem = null;
+    private Solutions solutions = null;
     private int strategy = CHECK_INTERVALS_STRATEGY;
 
     private long solutionsCounter = 0;
@@ -42,10 +43,10 @@ public class Solver implements ISolver {
 
     private boolean checkConstraintIntervalsStrategy(Constraint c) {
         return switch (c.type()) {
-            case '+' -> checkAddConstraintIntervalsStrategy(c);
-            case '#' -> checkDiffConstraintIntervalsStrategy(c);
-            case '*' -> checkMulConstraintIntervalsStrategy(c);
-            case '/' -> checkDivConstraintIntervalsStrategy(c);
+            case ADDITION -> checkAddConstraintIntervalsStrategy(c);
+            case DIFFERENT -> checkDiffConstraintIntervalsStrategy(c);
+            case MULTIPLICATION -> checkMulConstraintIntervalsStrategy(c);
+            case DIVISION -> checkDivConstraintIntervalsStrategy(c);
             default -> throw new IllegalArgumentException("bad constraint: " + c);
         };
     }
@@ -66,11 +67,14 @@ public class Solver implements ISolver {
 
     private void reduce(Constraint c) {
         switch (c.type()) {
-            case '+':
+            case ADDITION:
                 reduceAddConstraint(c);
                 break;
-            case '*':
+            case MULTIPLICATION:
                 reduceMulConstraint(c);
+                break;
+            default:
+                // Autres contraintes non implementees pour la reduction
                 break;
         }
     }
@@ -135,9 +139,8 @@ public class Solver implements ISolver {
         var v = findVariable();
         if (v == null) {
             solutionsCounter++;
-            if (verbose && problem != null) {
-                problem.variables().stream().filter(Variable::isNamed).forEach(System.out::println);
-                System.out.println();
+            if (solutions != null && problem != null) {
+                solutions.addSolution(problem.variables());
             }
             return;
         }
@@ -321,6 +324,7 @@ public class Solver implements ISolver {
 
     public long solve() {
         problem = problemBuilder.build();
+        solutions = new Solutions();
         this.solutionsCounter = 0;
         this.nodesCounter = 0;
         if (strategy == REDUCE_AND_CHECK_INTERVALS_STRATEGY) {
@@ -340,6 +344,10 @@ public class Solver implements ISolver {
 
     public void setVerbose(boolean verbose) {
         this.verbose = verbose;
+    }
+    
+    public Solutions getSolutions() {
+        return solutions;
     }
 
 }
