@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.function.BiFunction;
+import java.util.List;
+import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 
 public class TestInterval {
@@ -229,6 +231,58 @@ public class TestInterval {
 		var normalResult = a.mul(b);
 		
 		assertEquals(normalResult.toString(), exploreResult.toString());
+	}
+
+	// Construction de tous les intervalles possibles
+	private List<Interval> buildAllNotEmptyIntervals(int min, int max) {
+		List<Interval> intervals = new ArrayList<>();
+		
+		for (int i = min; i <= max; i++) {
+			for (int j = i; j <= max; j++) {
+				intervals.add(new Interval(i, j));
+			}
+		}
+		
+		return intervals;
+	}
+
+	@Test
+	void testBuildAllIntervals() {
+		var intervals = buildAllNotEmptyIntervals(0, 9);
+		
+		// Pour [0,9] on doit avoir: 10 + 9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 = 55 intervalles
+		assertEquals(55, intervals.size());
+		
+		// Verifions quelques intervalles specifiques
+		assertTrue(intervals.contains(new Interval(0, 0))); // [0,0]
+		assertTrue(intervals.contains(new Interval(0, 9))); // [0,9]
+		assertTrue(intervals.contains(new Interval(9, 9))); // [9,9]
+		assertTrue(intervals.contains(new Interval(3, 7))); // [3,7]
+	}
+
+	@Test
+	void testBuildAllIntervalsSmall() {
+		var intervals = buildAllNotEmptyIntervals(1, 3);
+		
+		// Pour [1,3] on doit avoir: 3 + 2 + 1 = 6 intervalles
+		assertEquals(6, intervals.size());
+		
+		// Verification complete des intervalles
+		assertTrue(intervals.contains(new Interval(1, 1)));
+		assertTrue(intervals.contains(new Interval(1, 2)));
+		assertTrue(intervals.contains(new Interval(1, 3)));
+		assertTrue(intervals.contains(new Interval(2, 2)));
+		assertTrue(intervals.contains(new Interval(2, 3)));
+		assertTrue(intervals.contains(new Interval(3, 3)));
+	}
+
+	@Test
+	void testBuildAllIntervalsSingle() {
+		var intervals = buildAllNotEmptyIntervals(5, 5);
+		
+		// Pour [5,5] on doit avoir: 1 seul intervalle
+		assertEquals(1, intervals.size());
+		assertTrue(intervals.contains(new Interval(5, 5)));
 	}
 
 }
