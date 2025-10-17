@@ -285,4 +285,32 @@ public class TestInterval {
 		assertTrue(intervals.contains(new Interval(5, 5)));
 	}
 
+	// Test exhaustif de l'addition
+	@Test
+	void testExhaustiveAddition() {
+		// Construction de tous les intervalles dans [-8,8] + intervalle vide
+		var intervals = buildAllNotEmptyIntervals(-8, 8);
+		intervals.add(new Interval(1, -1)); // ajout de l'intervalle vide
+		
+		int totalTests = 0;
+		int successTests = 0;
+		
+		// Test de toutes les combinaisons possibles
+		for (var a : intervals) {
+			for (var b : intervals) {
+				totalTests++;
+				
+				var exploreResult = exploreOperation((x, y) -> x + y, a, b);
+				var normalResult = a.add(b);
+				
+				if (exploreResult.equals(normalResult)) {
+					successTests++;
+				}
+			}
+		}
+		
+		// Verification que tous les tests ont reussi
+		assertEquals(totalTests, successTests);
+	}
+
 }
