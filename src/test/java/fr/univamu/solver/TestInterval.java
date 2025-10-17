@@ -313,4 +313,68 @@ public class TestInterval {
 		assertEquals(totalTests, successTests);
 	}
 
+	// Test generalise pour toutes les operations
+	private void testBiOperation(BiFunction<Integer, Integer, Integer> intOp,
+								 BiFunction<Interval, Interval, Interval> intervalOp,
+								 String name) {
+		var intervals = buildAllNotEmptyIntervals(-8, 8);
+		intervals.add(new Interval(1, -1)); // intervalle vide
+		
+		int totalTests = 0;
+		int successTests = 0;
+		
+		for (var a : intervals) {
+			for (var b : intervals) {
+				totalTests++;
+				
+				var exploreResult = exploreOperation(intOp, a, b);
+				var intervalResult = intervalOp.apply(a, b);
+				
+				if (exploreResult.equals(intervalResult)) {
+					successTests++;
+				}
+			}
+		}
+		
+		assertEquals(totalTests, successTests);
+	}
+
+	@Test
+	void testExhaustiveOperations() {
+		testBiOperation((x, y) -> x + y, (a, b) -> a.add(b), "addition");
+		testBiOperation((x, y) -> x - y, (a, b) -> a.sub(b), "soustraction");
+		testBiOperation((x, y) -> x * y, (a, b) -> a.mul(b), "multiplication");
+		testBiOperation((x, y) -> x / y, (a, b) -> a.div(b), "division");
+	}
+
+	@Test
+	void testCoverageComplement() {
+		// Test inverseMul pour ameliorer la couverture
+		var a = new Interval(6, 12);
+		var b = new Interval(2, 3);
+		var result = a.inverseMul(b);
+		assertTrue(result.isNotEmpty());
+		
+		// Test getSign avec differents cas
+		assertEquals(1, new Interval(5, 10).getSign());   // positif
+		assertEquals(-1, new Interval(-10, -5).getSign()); // negatif
+		assertEquals(0, new Interval(-5, 5).getSign());    // mixte
+		
+		// Test isInside
+		var large = new Interval(0, 10);
+		var small = new Interval(3, 7);
+		assertTrue(small.isInside(large));
+		assertTrue(!large.isInside(small));
+		
+		// Test init
+		var interval = new Interval();
+		interval.init(5, 15);
+		assertEquals(5, interval.getMin());
+		assertEquals(15, interval.getMax());
+		
+		// Test static empty
+		var empty = Interval.empty();
+		assertTrue(empty.isEmpty());
+	}
+
 }
