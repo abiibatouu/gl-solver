@@ -3,6 +3,7 @@ package fr.univamu.solver;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.function.BiFunction;
 import org.junit.jupiter.api.Test;
 
 public class TestInterval {
@@ -148,6 +149,86 @@ public class TestInterval {
 		assertTrue(i.contains(10));
 		assertTrue(!i.contains(4));
 		assertTrue(!i.contains(11));
+	}
+
+	// Tests exhaustifs par exploration
+	private Interval exploreOperation(BiFunction<Integer, Integer, Integer> operation, Interval a, Interval b) {
+		if (a.isEmpty() || b.isEmpty()) {
+			return new Interval(1, -1); // intervalle vide
+		}
+		
+		int min = Integer.MAX_VALUE;
+		int max = Integer.MIN_VALUE;
+		boolean hasResult = false;
+		
+		for (int x = a.getMin(); x <= a.getMax(); x++) {
+			for (int y = b.getMin(); y <= b.getMax(); y++) {
+				try {
+					int result = operation.apply(x, y);
+					min = Math.min(min, result);
+					max = Math.max(max, result);
+					hasResult = true;
+				} catch (Exception e) {
+					// Ignorer les exceptions (division par zero, etc.)
+				}
+			}
+		}
+		
+		if (!hasResult) {
+			return new Interval(1, -1); // intervalle vide
+		}
+		
+		return new Interval(min, max);
+	}
+
+	@Test
+	void testExploreAddition() {
+		var a = new Interval(3, 10);
+		var b = new Interval(-5, 0);
+		
+		// Test par exploration
+		var exploreResult = exploreOperation((x, y) -> x + y, a, b);
+		
+		// Test par methode normale
+		var normalResult = a.add(b);
+		
+		assertEquals(normalResult.toString(), exploreResult.toString());
+	}
+
+	@Test
+	void testExploreDivision() {
+		var a = new Interval(-10, 10);
+		var b = new Interval(-2, 2);
+		
+		// Test par exploration (gere division par zero)
+		var exploreResult = exploreOperation((x, y) -> x / y, a, b);
+		
+		// Test par methode normale
+		var normalResult = a.div(b);
+		
+		assertEquals(normalResult.toString(), exploreResult.toString());
+	}
+
+	@Test
+	void testExploreSubtraction() {
+		var a = new Interval(1, 5);
+		var b = new Interval(10, 15);
+		
+		var exploreResult = exploreOperation((x, y) -> x - y, a, b);
+		var normalResult = a.sub(b);
+		
+		assertEquals(normalResult.toString(), exploreResult.toString());
+	}
+
+	@Test
+	void testExploreMultiplication() {
+		var a = new Interval(-3, 2);
+		var b = new Interval(-1, 4);
+		
+		var exploreResult = exploreOperation((x, y) -> x * y, a, b);
+		var normalResult = a.mul(b);
+		
+		assertEquals(normalResult.toString(), exploreResult.toString());
 	}
 
 }
