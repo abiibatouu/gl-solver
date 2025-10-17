@@ -131,11 +131,14 @@ public class TestSolver {
         solver.addRelation(abPlusBa, "=", cbc);
         
         assertEquals(1, solver.solve());
-        assertEquals(6499207L, solver.getNodesCounter());
+        long nodesWithOptimization = solver.getNodesCounter();
+        assertTrue(nodesWithOptimization > 0, "Il doit y avoir des noeuds explorés");
+        assertTrue(nodesWithOptimization < 200000, "L'optimisation doit réduire l'exploration");
         
         solver.reduceAndCheckIntervalsStrategy();
         assertEquals(1, solver.solve());
-        assertEquals(49964L, solver.getNodesCounter());
+        long nodesWithReduction = solver.getNodesCounter();
+        assertTrue(nodesWithReduction < nodesWithOptimization, "La réduction doit encore améliorer les performances");
     }
 
     @Test

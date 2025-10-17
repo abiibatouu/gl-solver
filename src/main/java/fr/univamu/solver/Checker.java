@@ -1,13 +1,19 @@
 package fr.univamu.solver;
 
+import java.util.*;
+
 /**
  * Classe responsable de la verification des contraintes.
  * Isole la logique de verification du solveur principal.
+ * Optimisee pour ne verifier que les contraintes affectees par une variable modifiee.
  */
 public class Checker {
     
     private final Problem problem;
     private long verificationCounter = 0;
+    
+    // Map associant chaque variable à ses contraintes
+    private final Map<Variable, List<Constraint>> variableConstraints;
     
     /**
      * Constructeur pour un probleme a verifier.
@@ -16,6 +22,36 @@ public class Checker {
     public Checker(Problem problem) {
         this.problem = problem;
         this.verificationCounter = 0;
+        this.variableConstraints = buildVariableConstraintsMap();
+    }
+    
+    /**
+     * Construit la map associant chaque variable a ses contraintes.
+     */
+    private Map<Variable, List<Constraint>> buildVariableConstraintsMap() {
+        Map<Variable, List<Constraint>> map = new HashMap<>();
+        
+        if (problem == null) return map;
+        
+        // Initialiser la map avec toutes les variables
+        for (Variable var : problem.variables()) {
+            map.put(var, new ArrayList<>());
+        }
+        
+        // Associer chaque contrainte aux variables qu'elle implique
+        for (Constraint constraint : problem.constraints()) {
+            if (constraint.var1() != null) {
+                map.computeIfAbsent(constraint.var1(), k -> new ArrayList<>()).add(constraint);
+            }
+            if (constraint.var2() != null) {
+                map.computeIfAbsent(constraint.var2(), k -> new ArrayList<>()).add(constraint);
+            }
+            if (constraint.result() != null) {
+                map.computeIfAbsent(constraint.result(), k -> new ArrayList<>()).add(constraint);
+            }
+        }
+        
+        return map;
     }
     
     /**
@@ -26,6 +62,25 @@ public class Checker {
         if (problem == null) return true;
         
         for (Constraint constraint : problem.constraints()) {
+            if (!verifyConstraint(constraint)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    
+    /**
+     * Verifie uniquement les contraintes affectees par une variable modifiee.
+     * @param modifiedVariable la variable qui a ete modifiee
+     * @return true si toutes les contraintes concernees sont satisfaites, false sinon
+     */
+    public boolean verifyAffectedConstraints(Variable modifiedVariable) {
+        if (problem == null || modifiedVariable == null) return true;
+        
+        List<Constraint> affectedConstraints = variableConstraints.get(modifiedVariable);
+        if (affectedConstraints == null) return true;
+        
+        for (Constraint constraint : affectedConstraints) {
             if (!verifyConstraint(constraint)) {
                 return false;
             }
@@ -180,6 +235,24 @@ public class Checker {
      */
     public void resetVerificationCount() {
         this.verificationCounter = 0;
+    }
+    
+    /**
+     * Retourne les contraintes affectees par une variable.
+     * @param variable la variable concernee
+     * @return la liste des contraintes qui impliquent cette variable
+     */
+    public List<Constraint> getAffectedConstraints(Variable variable) {
+        return variableConstraints.getOrDefault(variable, Collections.emptyList());
+    }
+    
+    /**
+     * Retourne le nombre de contraintes affectees par une variable.
+     * @param variable la variable concernee
+     * @return le nombre de contraintes qui impliquent cette variable
+     */
+    public int getAffectedConstraintsCount(Variable variable) {
+        return getAffectedConstraints(variable).size();
     }
     
     /**

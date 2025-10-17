@@ -78,6 +78,19 @@ public class Solver implements ISolver {
         }
         return checker.verifyAll();
     }
+    
+    /**
+     * Verifie les contraintes affectees par une variable modifiee.
+     * @param modifiedVariable la variable qui a ete modifiee
+     * @return true si toutes les contraintes concernees sont satisfaites
+     */
+    private boolean checkConstraints(Variable modifiedVariable) {
+        if (problem == null || modifiedVariable == null) return true;
+        if (checker == null) {
+            checker = new Checker(problem);
+        }
+        return checker.verifyAffectedConstraints(modifiedVariable);
+    }
 
     private Variable findVariable() {
         if (problem == null) return null;
@@ -126,7 +139,10 @@ public class Solver implements ISolver {
         // explorer le domaine
         for (int value = min; value <= max; value += step) {
             v.init(value, Math.min(value + step - 1, max));
-            findSolutions();
+            // Utiliser la vérification ciblée pour cette variable modifiée
+            if (checkConstraints(v)) {
+                findSolutions();
+            }
         }
         v.init(min, max);
     }
