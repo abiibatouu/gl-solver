@@ -2,6 +2,7 @@
 package fr.univamu.solver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -120,6 +121,7 @@ public class TestSolver {
     public void testABC() {
         // résoudre AB + BA = CBC
         ISolver solver = new Solver();
+        solver.setVerbose(true);
         var a = solver.newVar("A", 1, 9);
         var b = solver.newVar("B", 1, 9);
         var c = solver.newVar("C", 1, 9);
@@ -128,12 +130,47 @@ public class TestSolver {
         var cbc = solver.expression(c, "*", 100, "+", b, "*", 10, "+", c);
         var abPlusBa = solver.expression(ab, "+", ba);
         solver.addRelation(abPlusBa, "=", cbc);
+        
+        System.out.println(" Résolution de AB + BA = CBC ");
         assertEquals(1, solver.solve());
         assertEquals(6499207L, solver.getNodesCounter());
+        
         // nouvelle stratégie
+        System.out.println("Avec stratégie optimisée ");
         solver.reduceAndCheckIntervalsStrategy();
         assertEquals(1, solver.solve());
         assertEquals(49964L, solver.getNodesCounter());
+    }
+
+    @Test
+    public void testCryptarithmeSimple() {
+        
+        ISolver solver = new Solver();
+        
+        var a = solver.newVar("A", 1, 9);  // A ne peut pas être 0
+        var b = solver.newVar("B", 0, 9);  // B peut être 0
+        var c = solver.newVar("C", 1, 9);  // C ne peut pas être 0
+        
+        // Contrainte all-different
+        solver.addAllDiffRelation(a, b, c);
+        
+        // AB + B = CC
+        var ab = solver.expression(a, "*", 10, "+", b);
+        var cc = solver.expression(c, "*", 11);
+        var abPlusB = solver.expression(ab, "+", b);
+        solver.addRelation(abPlusB, "=", cc);
+        
+        // Test avec stratégie de base
+        assertEquals(4, solver.solve()); // 4 solutions attendues
+        long nodesBasic = solver.getNodesCounter();
+        
+        
+        solver.reduceAndCheckIntervalsStrategy();
+        assertEquals(4, solver.solve());
+        long nodesOptimized = solver.getNodesCounter();
+        
+       
+        assertTrue(nodesOptimized < nodesBasic);
     }
 
 }
