@@ -118,6 +118,20 @@ public class ProblemBuilder {
     }
     
     /**
+     * Ajoute une relation entre deux variables avec un ConstraintType.
+     */
+    public void addRelation(ConstraintType type, Variable a, Variable b) {
+        constraints.add(new Constraint(type, a, b));
+    }
+    
+    /**
+     * Ajoute une contrainte arithmetique avec ConstraintType.
+     */
+    public void addRelation(ConstraintType type, Variable result, Variable a, Variable b) {
+        constraints.add(new Constraint(type, result, a, b));
+    }
+    
+    /**
      * Ajoute une relation entre deux variables.
      */
     public void addRelation(Variable a, String relation, Variable b) {

@@ -11,6 +11,7 @@ public class Solver implements ISolver {
     private final ProblemBuilder problemBuilder = new ProblemBuilder();
     private Problem problem = null;
     private Solutions solutions = null;
+    private Checker checker = null;
     private int strategy = CHECK_INTERVALS_STRATEGY;
 
     private long solutionsCounter = 0;
@@ -21,34 +22,6 @@ public class Solver implements ISolver {
 
     public void reduceAndCheckIntervalsStrategy() {
         strategy = REDUCE_AND_CHECK_INTERVALS_STRATEGY;
-    }
-
-    private boolean checkAddConstraintIntervalsStrategy(Constraint c) {
-        return c.var1().add(c.var2()).inter(c.result()).isNotEmpty();
-    }
-
-    private boolean checkMulConstraintIntervalsStrategy(Constraint c) {
-        return c.var1().mul(c.var2()).inter(c.result()).isNotEmpty();
-    }
-
-    private boolean checkDivConstraintIntervalsStrategy(Constraint c) {
-        return c.var1().div(c.var2()).inter(c.result()).isNotEmpty();
-    }
-
-    private boolean checkDiffConstraintIntervalsStrategy(Constraint c) {
-        var result = c.result();
-        var ko = result.equals(c.var1()) && result.isOneValue();
-        return (!ko);
-    }
-
-    private boolean checkConstraintIntervalsStrategy(Constraint c) {
-        return switch (c.type()) {
-            case ADDITION -> checkAddConstraintIntervalsStrategy(c);
-            case DIFFERENT -> checkDiffConstraintIntervalsStrategy(c);
-            case MULTIPLICATION -> checkMulConstraintIntervalsStrategy(c);
-            case DIVISION -> checkDivConstraintIntervalsStrategy(c);
-            default -> throw new IllegalArgumentException("bad constraint: " + c);
-        };
     }
 
     private void reduceAddConstraint(Constraint c) {
@@ -98,21 +71,12 @@ public class Solver implements ISolver {
         }
     }
 
-    private boolean checkConstraint(Constraint c) {
-        return switch (strategy) {
-            case CHECK_INTERVALS_STRATEGY, REDUCE_AND_CHECK_INTERVALS_STRATEGY -> checkConstraintIntervalsStrategy(c);
-            default -> throw new IllegalStateException("bad strategy: " + strategy);
-        };
-    }
-
     private boolean checkConstraints() {
         if (problem == null) return true;
-        for (Constraint c : problem.constraints()) {
-            if (!checkConstraint(c)) {
-                return false;
-            }
+        if (checker == null) {
+            checker = new Checker(problem);
         }
-        return true;
+        return checker.verifyAll();
     }
 
     private Variable findVariable() {
@@ -204,7 +168,7 @@ public class Solver implements ISolver {
     }
 
     private void diff(Variable a, Variable b) {
-        problemBuilder.addRelation('#', a, b);
+        problemBuilder.addRelation(ConstraintType.DIFFERENT, a, b);
     }
 
     public void addAllDiffRelation(Variable... variables) {
@@ -325,12 +289,29 @@ public class Solver implements ISolver {
     public long solve() {
         problem = problemBuilder.build();
         solutions = new Solutions();
+        checker = new Checker(problem);
         this.solutionsCounter = 0;
         this.nodesCounter = 0;
+        
+        System.out.println("Résolution du problème...");
+        System.out.println("Stratégie de résolution : " + 
+                (strategy == CHECK_INTERVALS_STRATEGY ? "Vérification d'intervalles" : "Génération exhaustive"));
+        
+        long start = System.currentTimeMillis();
+        
         if (strategy == REDUCE_AND_CHECK_INTERVALS_STRATEGY) {
             reduce();
         }
         findSolutions();
+        
+        long end = System.currentTimeMillis();
+        
+        // Affichage des résultats
+        System.out.println("\n=== RÉSULTATS ===");
+        System.out.println("Nombre de contraintes vérifiées : " + checker.getVerificationCount());
+        System.out.println("Nombre de solutions trouvées : " + solutions.getCount());
+        System.out.println("Temps d'exécution : " + (end - start) + " ms");
+        
         return solutionsCounter;
     }
 
@@ -348,6 +329,10 @@ public class Solver implements ISolver {
     
     public Solutions getSolutions() {
         return solutions;
+    }
+    
+    public long getVerificationCount() {
+        return checker != null ? checker.getVerificationCount() : 0;
     }
 
 }
