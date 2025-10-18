@@ -200,4 +200,75 @@ public class TestReducer {
         
         System.out.println("Réductions chaînées: " + reducer.getReductionCount() + " opérations");
     }
+    
+    @Test
+    public void testDifferenceConstraintReduction() {
+        Reducer reducer = new Reducer();
+        
+        System.out.println("=== Test de réduction des contraintes de différence ===");
+        
+        // Cas 1: X in [10,20], Y in [20,20] ---> X in [10,19], Y in [20,20]
+        ProblemBuilder builder1 = new ProblemBuilder();
+        var X1 = builder1.newVar("X", 10, 20);
+        var Y1 = builder1.newVar("Y", 20, 20); // Y fixé à 20
+        builder1.addRelation(ConstraintType.DIFFERENT, null, X1, Y1); // X <> Y
+        
+        Problem problem1 = builder1.build();
+        System.out.println("Cas 1 - Avant réduction:");
+        System.out.println("X: " + X1);
+        System.out.println("Y: " + Y1);
+        
+        boolean result1 = reducer.reduce(problem1);
+        assertTrue(result1, "La réduction du cas 1 doit réussir");
+        
+        System.out.println("Après réduction:");
+        System.out.println("X: " + X1);
+        System.out.println("Y: " + Y1);
+        
+        assertEquals(10, X1.getMin(), "X min doit rester 10");
+        assertEquals(19, X1.getMax(), "X max doit être réduit à 19");
+        assertEquals(20, Y1.getMin(), "Y min doit rester 20");
+        assertEquals(20, Y1.getMax(), "Y max doit rester 20");
+        
+        // Cas 2: X in [10,10], Y in [10,11] ---> X in [10,10], Y in [11,11]
+        ProblemBuilder builder2 = new ProblemBuilder();
+        var X2 = builder2.newVar("X", 10, 10); // X fixé à 10
+        var Y2 = builder2.newVar("Y", 10, 11);
+        builder2.addRelation(ConstraintType.DIFFERENT, null, X2, Y2); // X <> Y
+        
+        Problem problem2 = builder2.build();
+        System.out.println("\nCas 2 - Avant réduction:");
+        System.out.println("X: " + X2);
+        System.out.println("Y: " + Y2);
+        
+        boolean result2 = reducer.reduce(problem2);
+        assertTrue(result2, "La réduction du cas 2 doit réussir");
+        
+        System.out.println("Après réduction:");
+        System.out.println("X: " + X2);
+        System.out.println("Y: " + Y2);
+        
+        assertEquals(10, X2.getMin(), "X min doit rester 10");
+        assertEquals(10, X2.getMax(), "X max doit rester 10");
+        assertEquals(11, Y2.getMin(), "Y min doit être réduit à 11");
+        assertEquals(11, Y2.getMax(), "Y max doit rester 11");
+        
+        // Cas 3: X in [15,15], Y in [15,15] ---> X in [], Y in [] (contradiction)
+        ProblemBuilder builder3 = new ProblemBuilder();
+        var X3 = builder3.newVar("X", 15, 15); // X fixé à 15
+        var Y3 = builder3.newVar("Y", 15, 15); // Y fixé à 15
+        builder3.addRelation(ConstraintType.DIFFERENT, null, X3, Y3); // X <> Y
+        
+        Problem problem3 = builder3.build();
+        System.out.println("\nCas 3 - Avant réduction:");
+        System.out.println("X: " + X3);
+        System.out.println("Y: " + Y3);
+        
+        boolean result3 = reducer.reduce(problem3);
+        assertFalse(result3, "La réduction du cas 3 doit détecter une contradiction");
+        
+        System.out.println("Contradiction détectée correctement dans le cas 3");
+        
+        System.out.println("=== Test des contraintes de différence terminé ===");
+    }
 }

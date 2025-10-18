@@ -104,6 +104,8 @@ public class Reducer {
                 return reduceSubtractionConstraint(constraint);
             case DIVISION:
                 return reduceDivisionConstraint(constraint);
+            case DIFFERENT:
+                return reduceDiffConstraint(constraint);
             default:
                 // Autres contraintes non implémentées pour la réduction
                 return true;
@@ -189,5 +191,70 @@ public class Reducer {
         
         // Vérifier qu'aucun domaine n'est devenu vide
         return !c.result().isEmpty() && !c.var1().isEmpty() && !c.var2().isEmpty();
+    }
+    
+    /**
+     * Réduit une contrainte de différence : var1 <> var2
+     * La réduction n'est possible que si l'une des variables est fixée 
+     * et si sa valeur correspond au min/max de l'autre variable.
+     */
+    private boolean reduceDiffConstraint(Constraint c) {
+        if (c.var1() == null || c.var2() == null) {
+            return true;
+        }
+        
+        Variable var1 = c.var1();
+        Variable var2 = c.var2();
+        
+        // Cas 1: var1 est fixée (domaine à une seule valeur)
+        if (var1.getMin() == var1.getMax()) {
+            int fixedValue = var1.getMin();
+            
+            // Si var1 égale le min de var2, exclure cette valeur de var2
+            if (var2.getMin() == fixedValue) {
+                if (var2.getMin() == var2.getMax()) {
+                    // Contradiction : les deux variables ont la même valeur fixe
+                    return false;
+                }
+                // Réduire var2 en excluant le min
+                modified = var2.reduce(new Interval(var2.getMin() + 1, var2.getMax())) || modified;
+            }
+            // Si var1 égale le max de var2, exclure cette valeur de var2
+            else if (var2.getMax() == fixedValue) {
+                if (var2.getMin() == var2.getMax()) {
+                    // Contradiction : les deux variables ont la même valeur fixe
+                    return false;
+                }
+                // Réduire var2 en excluant le max
+                modified = var2.reduce(new Interval(var2.getMin(), var2.getMax() - 1)) || modified;
+            }
+        }
+        
+        // Cas 2: var2 est fixée (domaine à une seule valeur)
+        if (var2.getMin() == var2.getMax()) {
+            int fixedValue = var2.getMin();
+            
+            // Si var2 égale le min de var1, exclure cette valeur de var1
+            if (var1.getMin() == fixedValue) {
+                if (var1.getMin() == var1.getMax()) {
+                    // Contradiction : les deux variables ont la même valeur fixe
+                    return false;
+                }
+                // Réduire var1 en excluant le min
+                modified = var1.reduce(new Interval(var1.getMin() + 1, var1.getMax())) || modified;
+            }
+            // Si var2 égale le max de var1, exclure cette valeur de var1
+            else if (var1.getMax() == fixedValue) {
+                if (var1.getMin() == var1.getMax()) {
+                    // Contradiction : les deux variables ont la même valeur fixe
+                    return false;
+                }
+                // Réduire var1 en excluant le max
+                modified = var1.reduce(new Interval(var1.getMin(), var1.getMax() - 1)) || modified;
+            }
+        }
+        
+        // Vérifier qu'aucun domaine n'est devenu vide
+        return !var1.isEmpty() && !var2.isEmpty();
     }
 }
