@@ -7,6 +7,7 @@ public class Solver implements ISolver {
 
     private static final int CHECK_INTERVALS_STRATEGY = 1;
     private static final int REDUCE_AND_CHECK_INTERVALS_STRATEGY = 2;
+    private static final int ALWAYS_REDUCE_STRATEGY = 3;
 
     private final ProblemBuilder problemBuilder = new ProblemBuilder();
     private Problem problem = null;
@@ -24,6 +25,15 @@ public class Solver implements ISolver {
     public void reduceAndCheckIntervalsStrategy() {
         setStrategy(new ReduceAndCheckIntervalsStrategy());
         strategy = REDUCE_AND_CHECK_INTERVALS_STRATEGY;
+    }
+
+    /**
+     * Configure le solver pour utiliser la stratégie AlwaysReduceStrategy.
+     * Cette stratégie effectue une réduction à chaque étape de recherche.
+     */
+    public void alwaysReduceStrategy() {
+        setStrategy(new AlwaysReduceStrategy());
+        strategy = ALWAYS_REDUCE_STRATEGY;
     }
 
     private void reduceAddConstraint(Constraint c) {

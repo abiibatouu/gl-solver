@@ -14,9 +14,6 @@ public class ReduceAndCheckIntervalsStrategy implements IStrategy {
     public boolean before(Problem problem) {
         if (problem == null) return false;
         
-        // Active le mode verbose pour debug
-        reducer.setVerbose(true);
-        
         // Utilise Reducer pour la simplification avant recherche
         return reducer.reduce(problem);
     }

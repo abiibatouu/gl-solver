@@ -41,4 +41,26 @@ public interface IStrategy {
      * @return true si les contraintes sont satisfaites, false sinon
      */
     boolean check(Checker checker, Variable modifiedVariable);
+    
+    /**
+     * Effectue une sauvegarde de l'état actuel du problème.
+     * Cette méthode est appelée avant d'explorer une branche de l'arbre de recherche
+     * dans les stratégies qui modifient plusieurs domaines simultanément.
+     * 
+     * @param problem le problème à sauvegarder
+     */
+    default void backup(Problem problem) {
+        // Implémentation par défaut vide pour compatibilité avec stratégies existantes
+    }
+    
+    /**
+     * Restaure l'état du problème à partir de la dernière sauvegarde.
+     * Cette méthode est appelée lors du backtracking pour revenir à un état antérieur.
+     * 
+     * @return true si la restauration a réussi, false sinon
+     */
+    default boolean restore() {
+        // Implémentation par défaut vide pour compatibilité avec stratégies existantes
+        return true;
+    }
 }
