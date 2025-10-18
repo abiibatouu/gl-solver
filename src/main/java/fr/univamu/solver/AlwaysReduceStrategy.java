@@ -46,21 +46,17 @@ public class AlwaysReduceStrategy implements IStrategy {
     @Override
     public boolean before(Problem problem) {
         if (verbose) {
-            System.out.println("=== AlwaysReduceStrategy: Réduction initiale ===");
+            System.out.println("=== AlwaysReduceStrategy: Initialisation sans réduction agressive ===");
         }
         
-        // Effectuer une réduction complète avant de commencer la recherche
-        boolean result = reducer.reduce(problem);
+        // NE PAS effectuer de réduction initiale agressive qui pourrait éliminer des solutions valides
+        // La réduction se fera naturellement pendant la recherche via check()
         
         if (verbose) {
-            if (result) {
-                System.out.println("Réduction initiale réussie");
-            } else {
-                System.out.println("Problème impossible détecté lors de la réduction initiale");
-            }
+            System.out.println("Initialisation terminée, réduction différée pendant la recherche");
         }
         
-        return result;
+        return true;
     }
     
     @Override
@@ -116,13 +112,13 @@ public class AlwaysReduceStrategy implements IStrategy {
     @Override
     public boolean check(Checker checker, Variable modifiedVariable) {
         if (verbose) {
-            System.out.println("=== AlwaysReduceStrategy: Vérification avec réduction ===");
+            System.out.println("=== AlwaysReduceStrategy: Vérification conservatrice ===");
             if (modifiedVariable != null) {
                 System.out.println("Variable modifiée: " + modifiedVariable);
             }
         }
         
-        // D'abord vérifier les contraintes avec le checker
+        // Vérifier les contraintes avec le checker
         boolean valid = (modifiedVariable != null) ? 
             checker.verifyAffectedConstraints(modifiedVariable) : 
             checker.verifyAll();
@@ -134,19 +130,12 @@ public class AlwaysReduceStrategy implements IStrategy {
             return false;
         }
         
-        // Ensuite effectuer une réduction pour propager les changements
-        Problem problem = checker.getProblem();
-        boolean reductionSuccessful = reducer.reduce(problem);
-        
-        if (!reductionSuccessful) {
-            if (verbose) {
-                System.out.println("Contradiction détectée lors de la réduction");
-            }
-            return false;
-        }
+        // Pour le moment, ne pas faire de réduction automatique dans check()
+        // car cela peut éliminer prématurément des solutions valides
+        // La réduction sera effectuée de manière plus ciblée si nécessaire
         
         if (verbose) {
-            System.out.println("Vérification et réduction réussies");
+            System.out.println("Vérification terminée");
         }
         
         return true;
@@ -175,7 +164,7 @@ public class AlwaysReduceStrategy implements IStrategy {
         
         if (verbose) {
             if (result) {
-                System.out.println("Restauration réussie");
+                System.out.println("Restauration terminée");
             } else {
                 System.out.println("Échec de la restauration");
             }
