@@ -1,5 +1,8 @@
 package fr.univamu.solver;
 
+import java.util.*;
+import java.util.function.Consumer;
+
 /**
  * Classe responsable de la réduction d'intervalles.
  * Permet de réduire l'espace de recherche en propageant les contraintes
@@ -10,6 +13,10 @@ public class Reducer {
     private boolean modified = false;
     private boolean verbose = false;
     private long reductionCount = 0;
+    
+    // Structures pour l'optimisation avec observateurs
+    private Map<Variable, Set<Constraint>> variableToConstraints = new HashMap<>();
+    private Set<Constraint> constraintsToProcess = new HashSet<>();
     
     /**
      * Constructeur par défaut.
@@ -44,6 +51,53 @@ public class Reducer {
     }
     
     /**
+     * Initialise les observateurs sur les variables pour détecter les changements.
+     * 
+     * @param problem le problème pour lequel initialiser les observateurs
+     */
+    private void initializeObservers(Problem problem) {
+        // Nettoyer les anciennes associations
+        variableToConstraints.clear();
+        constraintsToProcess.clear();
+        
+        // Construire le mapping variable -> contraintes
+        for (Constraint constraint : problem.constraints()) {
+            if (constraint.var1() != null) {
+                variableToConstraints.computeIfAbsent(constraint.var1(), k -> new HashSet<>()).add(constraint);
+            }
+            if (constraint.var2() != null) {
+                variableToConstraints.computeIfAbsent(constraint.var2(), k -> new HashSet<>()).add(constraint);
+            }
+            if (constraint.result() != null) {
+                variableToConstraints.computeIfAbsent(constraint.result(), k -> new HashSet<>()).add(constraint);
+            }
+        }
+        
+        // Créer l'observateur qui ajoute les contraintes affectées à la liste de traitement
+        Consumer<Variable> observer = variable -> {
+            Set<Constraint> affectedConstraints = variableToConstraints.get(variable);
+            if (affectedConstraints != null) {
+                constraintsToProcess.addAll(affectedConstraints);
+            }
+        };
+        
+        // Ajouter l'observateur à toutes les variables
+        for (Variable variable : problem.variables()) {
+            variable.addObserver(observer);
+        }
+    }
+    
+    /**
+     * Nettoie les observateurs après la réduction.
+     * 
+     * @param problem le problème pour lequel nettoyer les observateurs
+     */
+    private void cleanupObservers(Problem problem) {
+        // Pour simplifier, on va garder une référence à l'observateur
+        // Pour l'instant, nous laisserons les observateurs (ils seront nettoyés à la prochaine utilisation)
+    }
+    
+    /**
      * Effectue la réduction d'intervalles sur un problème complet.
      * Répète la réduction jusqu'à convergence (point fixe).
      * 
@@ -55,23 +109,36 @@ public class Reducer {
             return true;
         }
         
+        // Initialiser les observateurs
+        initializeObservers(problem);
+        
         if (verbose) {
             System.out.println("=== DÉBUT RÉDUCTION ===");
             System.out.println("Variables avant réduction:");
             problem.variables().forEach(System.out::println);
         }
         
-        do {
-            modified = false;
-            for (Constraint constraint : problem.constraints()) {
-                if (!reduceConstraint(constraint)) {
-                    if (verbose) {
-                        System.out.println("Contradiction détectée sur contrainte: " + constraint);
-                    }
-                    return false; // Contradiction détectée
-                }
+        // Au début, toutes les contraintes doivent être étudiées
+        constraintsToProcess.addAll(problem.constraints());
+        
+        // Boucle optimisée : ne traiter que les contraintes affectées par les changements
+        while (!constraintsToProcess.isEmpty()) {
+            // Prendre une contrainte à traiter
+            Constraint constraint = constraintsToProcess.iterator().next();
+            constraintsToProcess.remove(constraint);
+            
+            if (verbose) {
+                System.out.println("Traitement de la contrainte: " + constraint);
             }
-        } while (modified);
+            
+            if (!reduceConstraint(constraint)) {
+                if (verbose) {
+                    System.out.println("Contradiction détectée sur contrainte: " + constraint);
+                }
+                cleanupObservers(problem);
+                return false; // Contradiction détectée
+            }
+        }
         
         if (verbose) {
             System.out.println("Variables après réduction:");

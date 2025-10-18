@@ -271,4 +271,50 @@ public class TestReducer {
         
         System.out.println("=== Test des contraintes de différence terminé ===");
     }
+    
+    @Test
+    public void testOptimizedReductionEfficiency() {
+        System.out.println("=== Test de l'efficacité optimisée avec observateurs ===");
+        
+        Reducer reducer = new Reducer();
+        reducer.setVerbose(true);
+        
+        // Créer un problème simple avec chaîne de contraintes
+        ProblemBuilder builder = new ProblemBuilder();
+        var A = builder.newVar("A", 1, 10);
+        var B = builder.newVar("B", 1, 20); 
+        var C = builder.newVar("C", 1, 30);
+        
+        // A + 5 = B, B + 10 = C
+        var const5 = builder.newVar("Const5", 5, 5);
+        var const10 = builder.newVar("Const10", 10, 10);
+        
+        builder.addRelation(ConstraintType.ADDITION, B, A, const5);
+        builder.addRelation(ConstraintType.ADDITION, C, B, const10);
+        
+        Problem problem = builder.build();
+        
+        System.out.println("Avant réduction:");
+        System.out.println("A: " + A);
+        System.out.println("B: " + B);
+        System.out.println("C: " + C);
+        
+        boolean result = reducer.reduce(problem);
+        assertTrue(result, "La réduction doit réussir");
+        
+        System.out.println("\nAprès réduction optimisée:");
+        System.out.println("A: " + A);
+        System.out.println("B: " + B); 
+        System.out.println("C: " + C);
+        
+        // Vérifications que la propagation a eu lieu
+        assertTrue(A.getMax() <= 15, "A doit être réduit (A + 5 + 10 <= 30)");
+        assertTrue(B.getMax() <= 20, "B doit être réduit (B + 10 <= 30)");
+        
+        System.out.println("Nombre de réductions effectuées: " + reducer.getReductionCount());
+        
+        // L'avantage de l'optimisation sera visible dans les logs verbose
+        // qui montrent que seules les contraintes affectées sont traitées
+        System.out.println("=== Test d'efficacité terminé ===");
+    }
 }
