@@ -13,6 +13,7 @@ public class Solver implements ISolver {
     private Solutions solutions = null;
     private Checker checker = null;
     private int strategy = CHECK_INTERVALS_STRATEGY;
+    private IStrategy solverStrategy = new DefaultStrategy();
 
     private long solutionsCounter = 0;
     private long nodesCounter = 0;
@@ -21,6 +22,7 @@ public class Solver implements ISolver {
     private boolean modified = false;
 
     public void reduceAndCheckIntervalsStrategy() {
+        setStrategy(new ReduceAndCheckIntervalsStrategy());
         strategy = REDUCE_AND_CHECK_INTERVALS_STRATEGY;
     }
 
@@ -110,10 +112,14 @@ public class Solver implements ISolver {
         if (++nodesCounter > maxNodes) {
             throw new IllegalStateException("too many nodes");
         }
-        if (!checkConstraints()) {
+        
+        // Utilisation de la stratégie pour la vérification
+        if (!solverStrategy.check(checker, null)) {
             return;
         }
-        var v = findVariable();
+        
+        // Utilisation de la stratégie pour le choix de variable
+        var v = solverStrategy.chooseVariable(problem != null ? problem.variables() : null);
         if (v == null) {
             solutionsCounter++;
             if (solutions != null && problem != null) {
@@ -125,22 +131,17 @@ public class Solver implements ISolver {
         int min = v.getMin();
         int max = v.getMax();
 
-        // Comment découper le domaine ?
-        int step = 1;
-        if (v.getSize() > 1000) {
-            if (min < 0 && max >= 0) {
-                step = -min;
-            } else {
-                int mid = (min + max) / 2;
-                step = (1 + mid - min);
-            }
+        // Utilisation de la stratégie pour le pas d'exploration
+        int step = solverStrategy.step(v);
+        if (step <= 0) {
+            return; // Pas d'exploration possible
         }
 
         // explorer le domaine
         for (int value = min; value <= max; value += step) {
             v.init(value, Math.min(value + step - 1, max));
-            // Utiliser la vérification ciblée pour cette variable modifiée
-            if (checkConstraints(v)) {
+            // Utilisation de la stratégie pour la vérification après modification
+            if (solverStrategy.check(checker, v)) {
                 findSolutions();
             }
         }
@@ -310,14 +311,16 @@ public class Solver implements ISolver {
         this.nodesCounter = 0;
         
         System.out.println("Résolution du problème...");
-        System.out.println("Stratégie de résolution : " + 
-                (strategy == CHECK_INTERVALS_STRATEGY ? "Vérification d'intervalles" : "Génération exhaustive"));
+        System.out.println("Stratégie de résolution : " + solverStrategy.getClass().getSimpleName());
         
         long start = System.currentTimeMillis();
         
-        if (strategy == REDUCE_AND_CHECK_INTERVALS_STRATEGY) {
-            reduce();
+        // Utilisation de la stratégie pour la phase avant recherche
+        if (!solverStrategy.before(problem)) {
+            System.out.println("La stratégie a détecté un problème impossible à résoudre.");
+            return 0;
         }
+        
         findSolutions();
         
         long end = System.currentTimeMillis();
@@ -350,6 +353,24 @@ public class Solver implements ISolver {
     public long getVerificationCount() {
         return checker != null ? checker.getVerificationCount() : 0;
     }
+    
+    /**
+     * Définit la stratégie à utiliser pour la résolution.
+     * @param strategy la stratégie à utiliser
+     */
+    public void setStrategy(IStrategy strategy) {
+        this.solverStrategy = strategy != null ? strategy : new DefaultStrategy();
+    }
+    
+    /**
+     * Obtient la stratégie actuellement utilisée.
+     * @return la stratégie actuelle
+     */
+    public IStrategy getStrategy() {
+        return solverStrategy;
+    }
+    
+
 
 }
 
