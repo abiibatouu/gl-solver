@@ -31,6 +31,10 @@ tasks.withType<Jar> {
 
 tasks.test {
     useJUnitPlatform()
+    testLogging {
+        outputs.upToDateWhen { false }
+        showStandardStreams = true
+    }
 }
 
 tasks.test {
